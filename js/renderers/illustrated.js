@@ -28,7 +28,9 @@ const IllustratedRenderer = (() => {
     dusk: { sky: [0x2d2470, 0xa75a96, 0xffa36a], light: 0xff9a58, la: .3, shade: 0x3a2a6a, sa: .28, sun: [150, 58], grade: [0xff8a5a, .14], far: 0x8a6aa6, haze: 0xe89a8c, tint: 0x5a3a7a, k: .28 },
     night: { sky: [0x060920, 0x121546, 0x2a2464], light: 0xa8bcff, la: .2, shade: 0x0a0a30, sa: .42, sun: [160, 18], grade: [0x2a3a8a, .18], far: 0x232452, haze: 0x2c2a62, tint: 0x141a45, k: .58 },
   };
-  let P = PH.day, G = n => n;
+  let P = PH.day, G = n => n, NATAL = false;
+  // chão, colinas e copas ficam nevados no Natal; a grama, só um pouco
+  const GW = n => G(NATAL ? NatalArt.winter(n) : n), GG = n => G(NATAL ? NatalArt.winter(n, .5) : n);
 
   // ---- primitivas (recebem o contexto g) ----
   function ell(g, x, y, rx, ry, rot = 0) { g.beginPath(); g.ellipse(x, y, Math.max(.01, rx), Math.max(.01, ry), rot, 0, Math.PI * 2); }
@@ -91,8 +93,8 @@ const IllustratedRenderer = (() => {
       });
     }
     ridge(g, hillFar, mix(P.far, P.haze, .25), mix(P.far, P.haze, .65));
-    ridge(g, hillMid, G(0x8fcf8e), G(0x6db478), 60);
-    const L = [0xb8ee9c, 0x74c47a, 0x4f9e5c, 0x356f43].map(c => mix(G(c), P.haze, .12));
+    ridge(g, hillMid, GW(0x8fcf8e), GW(0x6db478), 60);
+    const L = [0xb8ee9c, 0x74c47a, 0x4f9e5c, 0x356f43].map(c => mix(GW(c), P.haze, .12));
     [[44, 1], [62, 0.8], [118, 1.1], [139, 0.9], [160, 1.2], [184, 0.9], [100, 0.7]].forEach(([x, s_]) => treeBlob(g, x, s_, L));
     // névoa de distância
     g.fillStyle = lg(g, 0, 50, 0, 92, [[0, P.haze, 0], [1, P.haze, ph === 'night' ? .12 : .28]]); g.fillRect(0, 50, W, 45);
@@ -100,16 +102,17 @@ const IllustratedRenderer = (() => {
 
   // ---- meio nítido (colinas próximas, chão, casinha) ----
   function midground(ph) {
-    const mk = ph + S;
+    const mk = ph + S + NATAL;
     if (midCache[mk]) return midCache[mk];
     const c = document.createElement('canvas'); c.width = W * S; c.height = H * S;
     const g = c.getContext('2d'); g.setTransform(S, 0, 0, S, 0, 0);
-    ridge(g, hillNear, G(0x86cc82), G(0x5fac64), 80);
-    g.beginPath(); for (let x = 0; x <= W; x += 1.5) x ? g.lineTo(x, hillNear(x)) : g.moveTo(x, hillNear(x)); stroke(g, G(0xbdeca4), 0.5, .8);
-    g.fillStyle = lg(g, 0, GROUND, 0, H, [[0, G(0x8fd47c)], [0.35, G(0x72bf66)], [1, G(0x4d924f)]]); g.fillRect(0, GROUND, W, H - GROUND);
-    for (let i = 0; i < 260; i++) { const x = (i * 73.3) % W, y = GROUND + 1 + ((i * 37) % 19); ell(g, x, y, 0.5 + (i % 3) * 0.3, 0.25); fill(g, css(G(i % 2 ? 0x5ea65a : 0xa2dc8c), .55)); }
-    g.beginPath(); g.moveTo(0, GROUND); g.lineTo(W, GROUND); stroke(g, G(0xc4f0a8), 0.5, .9);
+    ridge(g, hillNear, GW(0x86cc82), GW(0x5fac64), 80);
+    g.beginPath(); for (let x = 0; x <= W; x += 1.5) x ? g.lineTo(x, hillNear(x)) : g.moveTo(x, hillNear(x)); stroke(g, GW(0xbdeca4), 0.5, .8);
+    g.fillStyle = lg(g, 0, GROUND, 0, H, [[0, GW(0x8fd47c)], [0.35, GW(0x72bf66)], [1, GW(0x4d924f)]]); g.fillRect(0, GROUND, W, H - GROUND);
+    for (let i = 0; i < 260; i++) { const x = (i * 73.3) % W, y = GROUND + 1 + ((i * 37) % 19); ell(g, x, y, 0.5 + (i % 3) * 0.3, 0.25); fill(g, css(GW(i % 2 ? 0x5ea65a : 0xa2dc8c), .55)); }
+    g.beginPath(); g.moveTo(0, GROUND); g.lineTo(W, GROUND); stroke(g, GW(0xc4f0a8), 0.5, .9);
     house(g, ph);
+    if (NATAL) NatalArt.houseSnow(g, G);
     return (midCache[mk] = c);
   }
   function house(g, ph) {
@@ -466,7 +469,7 @@ const IllustratedRenderer = (() => {
       g.bezierCurveTo(x - sd * 0.6 + sw * 0.3, hy + 9, x - sd * 0.6, hy + 4, x - sd * 1.8, hy - 1); g.closePath();
       fill(g, lg(g, 0, hy - 2, 0, sh + 4, [[0, HR[1]], [1, HR[2]]])); stroke(g, dk(HR[2], .3), 0.18, .6);
     });
-    if (!baby && WEAR.head !== 'coroa' && WEAR.head !== 'tiara') {
+    if (!baby && WEAR.head !== 'coroa' && WEAR.head !== 'tiara' && WEAR.head !== 'gorro') {
       const cxp = hx - G_.hrx + 1.6 - Math.max(0, fo) * 0.5, cyp = hy - R + 2.2;
       for (let i = 0; i < 5; i++) { const a = i * Math.PI * 2 / 5; ell(g, cxp + Math.cos(a) * 1.05, cyp + Math.sin(a) * 1.05, 0.95, 0.95); fill(g, rg(g, cxp + Math.cos(a), cyp + Math.sin(a), 0.95, PEARL)); }
       ell(g, cxp, cyp, 0.55, 0.55); fill(g, GOLD[1]);
@@ -496,6 +499,8 @@ const IllustratedRenderer = (() => {
       g.save(); g.translate(sx2, sy2); g.beginPath(); for (let i = 0; i < 10; i++) { const a = -Math.PI / 2 + i * Math.PI / 5, rr = i % 2 ? 1.2 : 2.7; i ? g.lineTo(Math.cos(a) * rr, Math.sin(a) * rr) : g.moveTo(Math.cos(a) * rr, Math.sin(a) * rr); } g.closePath(); fill(g, rg(g, 0, 0, 2.7, [0xffffff, 0xfff4b0, 0xffd95a, 0xe6a83a])); stroke(g, GOLD[3], 0.2); ell(g, 0, 0, 0.6, 0.6); fill(g, rg(g, 0, 0, 0.6, WATER)); g.restore();
       starPos = starPos || null;
     }
+    if (WEAR.neck === 'cachecol') NatalArt.scarf(g, bx, baby ? hy + R + 0.2 : sh + 0.4, baby ? 3.6 : 3, sw);
+    if (hw === 'gorro') NatalArt.hat(g, hx, hy, G_.hrx + 1, R, sw);
     if (WEAR.neck === 'colar') {
       const ny2 = baby ? hy + R + 0.2 : sh + 0.8;
       g.beginPath(); g.moveTo(bx - 2.6, ny2 - 0.6); g.quadraticCurveTo(bx, ny2 + 2.2, bx + 2.6, ny2 - 0.6); stroke(g, 0xd8d2e4, 0.15, .8);
@@ -518,7 +523,7 @@ const IllustratedRenderer = (() => {
     fx.restore();
   }
 
-  let lastT = 0; const dust = [];
+  let lastT = 0, lastDraw = 0; const dust = [];
   function stepDust(g, t, f, active) {
     const dt = Math.min(100, Math.max(0, t - lastT)); lastT = t;
     if (active && f && Math.random() < dt / 45) {
@@ -532,6 +537,7 @@ const IllustratedRenderer = (() => {
   }
 
   function finish(ph, extra) {
+    if (NATAL) NatalArt.snowfall(ctx, lastDraw);
     // brilhos somados
     ctx.save(); ctx.globalCompositeOperation = 'lighter';
     if (ph !== 'night') glowAdd(ctx, P.sun[0], P.sun[1], 34, 0xffe8b0, ph === 'day' ? .22 : .3);
@@ -570,6 +576,7 @@ const IllustratedRenderer = (() => {
     }
     applyLook(lookOf(s)); WEAR = wearOf(s); SmoothRenderer.look(lookOf(s));
     const ph = s.gone ? 'night' : World.phase(Core.hour(s));
+    lastDraw = t; NATAL = Natal.on(s) && !s.gone;
     P = PH[ph]; G = n => P.k ? mix(n, P.tint, P.k) : n;
     const anim = ui.anim && now - ui.anim.t0 < ui.anim.dur ? ui.anim : null;
     const prog = anim ? (now - anim.t0) / anim.dur : 0;
@@ -577,7 +584,7 @@ const IllustratedRenderer = (() => {
     const glows = [];
 
     // 1+2. cenário (fundo desfocado + meio nítido), recomposto a cada 150 ms
-    const key = ph;
+    const key = ph + NATAL;
     if (key !== scenKey || t - scenAt > 150 || t < scenAt) {
       background(s, t, ph);
       scx.setTransform(S, 0, 0, S, 0, 0);
@@ -591,27 +598,29 @@ const IllustratedRenderer = (() => {
     if (ph === 'night') STARS.forEach(([x, y, k], i) => { const tw = (Math.sin(t * 0.003 + i * 1.7) + 1) / 2; if (tw < 0.2) return; ell(ctx, x, y, k === 0 ? 0.42 : 0.26, k === 0 ? 0.42 : 0.26); fill(ctx, css(k === 0 ? 0xffffff : 0xfff2d0, tw)); if (k === 0 && tw > .8) K.sparkle(x, y, 1.6 * tw, 0xffffff, tw * 0.8); });
     if (ph === 'night') { const cyc = t % 11000; if (cyc < 700) { const p = cyc / 700, x = 20 + p * 80, y = 8 + p * 24; ctx.beginPath(); ctx.moveTo(x, y); ctx.lineTo(x - 16, y - 5); stroke(ctx, lg(ctx, x, y, x - 16, y - 5, [[0, 'rgba(255,255,255,.95)'], [1, 'rgba(255,255,255,0)']]), 0.5); } }
 
-    grass(ctx, t, BLADES, GROUND + 2.5, G(0x9ad884), G(0x5ea65a));
+    grass(ctx, t, BLADES, GROUND + 2.5, GG(0x9ad884), GG(0x5ea65a));
     const inside = pose && pose.hidden;
     const lit = inside ? !s.lightsOff : ph === 'night';
     ell(ctx, 28, 87, 1.7, 1.7); fill(ctx, lit ? rg(ctx, 28, 87, 1.7, [0xfffbe0, 0xffe27a, 0xf0b040, 0xc08030]) : css(G(0xa9dcff), .9));
     ctx.beginPath(); ctx.moveTo(26.4, 87); ctx.lineTo(29.6, 87); ctx.moveTo(28, 85.4); ctx.lineTo(28, 88.6); stroke(ctx, 0x5a3a24, 0.3);
     if (lit) glows.push([28, 87, 10, 0xffd870, .55]);
+    if (NATAL) [...NatalArt.houseLights(ctx, t, G), ...NatalArt.tree(ctx, t, G)].forEach(([x, y, r, c, a]) => glows.push([x, y, r, c, ph === 'day' ? a * .35 : a]));   // de dia as luzes brilham menos
     flowers(ctx, t);
+    if (NATAL && Natal.hasGift(s) && ui.view === 'main') glows.push(...NatalArt.gift(ctx, t));
     if (!s.gone && (ph === 'day' || ph === 'dawn')) butterflies(ctx, t);
     const gathered = pose && pose.focus && pose.focus.kind === 'fireflies';
     if (ph === 'night' || ph === 'dusk') for (let i = gathered ? 6 : 0; i < 9; i++) { const ff = World.firefly(i, t); if (ff.pulse > .2) { glows.push([ff.x * W, ff.y * H, 6, 0xfff27a, .6 * ff.pulse]); ell(ctx, ff.x * W, ff.y * H, 0.4, 0.4); fill(ctx, 0xfffbd0); } }
 
     if (s.gone) {
       for (let i = 0; i < 14; i++) { const y = H - ((t * 0.012 + i * 17) % H), x = (i * 37 + 11) % W; glows.push([x, y, 4, 0xfff3b0, .5]); K.sparkle(x, y, 1.2, i % 2 ? 0xffd95a : 0xffffff); }
-      grass(ctx, t, FRONT, H + 0.5, G(0x6fb466), G(0x3f7f45)); finish(ph, glows); return;
+      grass(ctx, t, FRONT, H + 0.5, GG(0x6fb466), GG(0x3f7f45)); finish(ph, glows); return;
     }
     if (s.stage === 'bud') {
       const near = bud(ctx, t, s.ageMin, anim && anim.type === 'hatch');
       glows.push([96, 62, 26, 0xfff0b0, near ? .45 : .22]);
       if (anim && anim.type === 'hatch') K.sparkleRing(96, 62, 26, t, 6);
       if (s.lightsOff) darkness(96, 62, 28);
-      grass(ctx, t, FRONT, H + 0.5, G(0x6fb466), G(0x3f7f45)); finish(ph, glows); return;
+      grass(ctx, t, FRONT, H + 0.5, GG(0x6fb466), GG(0x3f7f45)); finish(ph, glows); return;
     }
 
     // sujeira
@@ -628,7 +637,7 @@ const IllustratedRenderer = (() => {
     if (inside && ui.view !== 'game') {
       if (s.lightsOff) darkness(28, 87, 0);
       for (let i = 0; i < 3; i++) { const q = ((t * 0.0004) + i / 3) % 1; K.zz(32 + q * 14, 80 - q * 26, Math.min(1, (1 - q) * 3)); }
-      grass(ctx, t, FRONT, H + 0.5, G(0x6fb466), G(0x3f7f45)); finish(ph, glows); return;
+      grass(ctx, t, FRONT, H + 0.5, GG(0x6fb466), GG(0x3f7f45)); finish(ph, glows); return;
     }
     if (pose.door) {
       ctx.beginPath(); ctx.moveTo(16.8, GROUND + 0.3); ctx.lineTo(16.8, 92.6); ctx.arc(20.1, 92.6, 3.3, Math.PI, 0); ctx.lineTo(23.4, GROUND + 0.3); ctx.closePath(); fill(ctx, 0x3a2030);
@@ -671,6 +680,7 @@ const IllustratedRenderer = (() => {
       const x = f.hx + side * (7 + ((i * 7) % 14)), y = f.cy - 18 + ((i * 5) % 16);
       glows.push([x, y, 3.5, 0xfff3b0, .5 * q]); K.sparkle(x, y, 1.5 * q, q > 0.8 ? 0xffffff : 0xfff0a0);
     }
+    if (WEAR.aura === 'flocos') glows.push(...NatalArt.flakes(ctx, f, t));
     if (pose.trail && ui.view === 'main') { glows.push([f.hx, f.cy, 28, 0xfff3b0, .25]); for (let i = 0; i < 4; i++) { const a = t * 0.012 + i * Math.PI / 2; K.at(f.hx + Math.cos(a) * 20, f.cy + Math.sin(a) * 9, 1, () => K.star(2.4, K.T.gold, a)); } }
 
     if (pose.focus && ui.view === 'main') {
@@ -688,7 +698,7 @@ const IllustratedRenderer = (() => {
       const gm = ui.game;
       for (let i = 0; i < 5; i++) { const x = 80 + i * 8; if (i < gm.results.length) K.at(x, 8, 1, () => K.star(3.4, gm.results[i] ? K.T.gold : K.T.heartE)); else { ell(ctx, x, 8, 1, 1); fill(ctx, css(0xffffff, .9)); } }
       if (gm.phase === 'ask' && Math.floor(t / 300) % 2 === 0) [[6, 1], [186, -1]].forEach(([x, d]) => { ctx.beginPath(); ctx.moveTo(x, 56); ctx.lineTo(x + d * 10, 48); ctx.lineTo(x + d * 10, 64); ctx.closePath(); fill(ctx, lg(ctx, 0, 48, 0, 64, [[0, 0xfff6c2], [1, 0xf0a53c]])); stroke(ctx, 0xc07a28, 0.5); });
-      grass(ctx, t, FRONT, H + 0.5, G(0x6fb466), G(0x3f7f45)); finish(ph, glows); return;
+      grass(ctx, t, FRONT, H + 0.5, GG(0x6fb466), GG(0x3f7f45)); finish(ph, glows); return;
     }
 
     if (s.sick && !s.asleep) {
@@ -719,7 +729,7 @@ const IllustratedRenderer = (() => {
       } else if (['hatch', 'grow', 'win', 'gift'].includes(ty)) K.sparkleRing(f.hx, f.cy, 26, t, 6);
     }
 
-    grass(ctx, t, FRONT, H + 0.5, G(0x6fb466), G(0x3f7f45));
+    grass(ctx, t, FRONT, H + 0.5, GG(0x6fb466), GG(0x3f7f45));
     finish(ph, glows);
   }
 

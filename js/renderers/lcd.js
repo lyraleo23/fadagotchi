@@ -12,7 +12,10 @@ const LcdRenderer = (() => {
     for (let j = 0; j < sp.h; j++) for (let i = 0; i < Math.min(sp.w, crop); i++)
       if (sp.d[j * sp.w + i]) for (let a = 0; a < scale; a++) for (let b = 0; b < scale; b++) px(x + i * scale + a, y + j * scale + b);
   }
+  let snowT = -1;
+  const sweet = () => Natal.on(s) ? ITEM.panettone : ITEM.candy;
   function flush(dark) {
+    if (snowT >= 0) for (let i = 0; i < 9; i++) px((i * 29 + 5 + (snowT >> 3) % 2) % W, (i * 13 + (snowT >> 1)) % H);
     const p = dark ? pal.off : pal.on;
     ctx.fillStyle = p.bg; ctx.fillRect(0, 0, W * C, H * C);
     for (let y = 0; y < H; y++) for (let x = 0; x < W; x++) {
@@ -39,8 +42,9 @@ const LcdRenderer = (() => {
   }
 
   function draw(s, ui, now, pose) {
-    grid.fill(0);
+    grid.fill(0); snowT = -1;
     const tick = Math.floor(now / 260);
+    const natal = Natal.on(s) && !s.gone;
     const dark = s.lightsOff;
     const anim = ui.anim && now - ui.anim.t0 < ui.anim.dur ? ui.anim : null;
     const prog = anim ? (now - anim.t0) / anim.dur : 0;
@@ -58,7 +62,7 @@ const LcdRenderer = (() => {
       return flush(false);
     }
     if (ui.view === 'food') {
-      blit(ITEM.meal, 12, 9); blit(ITEM.candy, 28, 9);
+      blit(ITEM.meal, 12, 9); blit(sweet(), 28, 9);
       blit(ITEM.arrowUp, ui.foodIdx === 0 ? 13 : 29, 20);
       return flush(false);
     }
@@ -96,6 +100,7 @@ const LcdRenderer = (() => {
       return flush(false);
     }
 
+    if (natal) { snowT = tick; blit(lcdTree, 0, 9); }
     if (s.stage === 'bud') {
       const wob = s.ageMin > 0.35 ? (tick % 2 ? 1 : -1) : ((tick >> 2) % 2 ? 1 : 0);
       blit(bud, 18 + wob, 13);
@@ -109,6 +114,7 @@ const LcdRenderer = (() => {
       if (tick % 2 === i % 2) { px(x + 2, 21); px(x + 5, 20); } else { px(x + 3, 20); px(x + 6, 21); }
     }
 
+    if (natal && Natal.hasGift(s) && tick % 4) blit(ITEM.gift, 12, 25);
     blit(lcdHouse, 0, 22);
     if (pose.hidden) {
       if (tick % 4 < 2) blit(ITEM.z, 11, 14); else blit(ITEM.z, 14, 10);
@@ -128,7 +134,7 @@ const LcdRenderer = (() => {
     if (anim) {
       const t = anim.type;
       if (t === 'eat') {
-        const sp = anim.item === 'candy' ? ITEM.candy : ITEM.meal;
+        const sp = anim.item === 'candy' ? sweet() : ITEM.meal;
         const bites = Math.min(4, Math.floor(prog * 5));
         blit(sp, side, b.y + 6, 8 - bites * 2);
       } else if (t === 'pet') {

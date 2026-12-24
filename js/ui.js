@@ -60,7 +60,7 @@ function act(id) {
   const n = s.name;
   beep(880, .04);
   switch (id) {
-    case 'food': ui.view = 'food'; ui.foodIdx = 0; say('Refeição ou doce?', 60000); break;
+    case 'food': ui.view = 'food'; ui.foodIdx = 0; say(`Refeição ou ${sweetLabel().toLowerCase()}?`, 60000); break;
     case 'pet':
       s.affection = cl(s.affection + 25); s.fun = cl(s.fun + 3);
       anim('pet', 2200); say(`${n} adorou o carinho.`); break;
@@ -104,6 +104,32 @@ function act(id) {
   render();
 }
 
+/* evento de Natal */
+const sweetLabel = () => Natal.on(s) ? 'Panetone' : 'Doce';
+const canOpenGift = () => ui.view === 'main' && !s.asleep && Natal.hasGift(s);
+function openGift() {
+  if (!Natal.hasGift(s)) return;
+  if (s.asleep) { say(`${s.name} está dormindo. O presente espera ela acordar.`); return render(); }
+  const n = s.name, r = Natal.open(s), what = r.acc ? r.acc.label : r.treat.text;
+  ui.sel = -1; anim('gift', 3200); setTimeout(() => Behavior.play('spin'), 3200);
+  const text = `${Natal.isChristmas(s) ? 'Feliz Natal! ' : ''}${n} abriu o presente e ganhou: ${what}!`;
+  say(text, 7000); logEv(text); beep(1046, .08, 3);
+  save(); render();
+}
+function renderNatal() {
+  const on = Natal.on(s) && !s.gone;
+  $('natalBox').hidden = !on;
+  if (!on) return;
+  if (Natal.begin(s)) logEv('O Natal chegou na clareira!');
+  $('natalMeta').textContent = Natal.countdown(s);
+  const n = Natal.days(s).length, next = Natal.next(s), has = Natal.hasGift(s), left = next ? Math.max(1, next.gifts - n) : 0;
+  let t = s.stage === 'bud' ? 'Os presentes começam quando ela nascer.' : has ? 'Tem um presente embaixo da árvore!' : 'O presente de hoje já foi aberto. Amanhã tem outro.';
+  if (next) t += ` ${next.label} em ${left} presente${left > 1 ? 's' : ''}.`;
+  if (s.skin === 'painted' || s.skin === 'lcd') t += ' Gorro e cachecol ainda não aparecem neste visual.';
+  $('natalText').textContent = t;
+  $('natalOpen').hidden = !has;
+}
+
 function feed(kind) {
   const n = s.name;
   ui.view = 'main';
@@ -115,7 +141,7 @@ function feed(kind) {
     s.hunger = cl(s.hunger + 8); s.fun = cl(s.fun + 15); s.bladder = cl(s.bladder + 8); s.sweets.push(s.simTime);
     anim('eat', 2000, { item: 'candy' });
     if (s.sweets.length > 3) { s.health = cl(s.health - 8); say('Doce demais faz mal pra barriga...'); }
-    else say(`${n} amou o docinho.`);
+    else say(Natal.on(s) ? `${n} amou o panetone.` : `${n} amou o docinho.`);
   }
   render();
 }
@@ -316,14 +342,17 @@ function renderAccs() {
   $('careMeta').textContent = `${fmtH(s.care)} bem cuidada` + (next ? ` · próximo em ${fmtH(next.hours - s.care)}` : ' · coleção completa');
   const lo = prev ? prev.hours : 0, hi = next ? next.hours : lo || 1;
   $('careFill').style.width = (next ? Math.min(100, (s.care - lo) / (hi - lo) * 100) : 100).toFixed(1) + '%';
-  const w = wearOf(s), key = JSON.stringify([s.unlocked, w]);
+  // os do Natal aparecem durante o evento; fora dele, só os que ela já ganhou
+  const natal = Natal.on(s), list = [...ACCESSORIES, ...NATAL_ACCESSORIES.filter(a => natal || s.unlocked.includes(a.id))];
+  const w = wearOf(s), key = JSON.stringify([s.unlocked, w, natal]);
   if (key === accKey) return;
   accKey = key;
-  $('accs').innerHTML = ACCESSORIES.map(a => s.unlocked.includes(a.id)
+  $('accs').innerHTML = list.map(a => s.unlocked.includes(a.id)
     ? `<button class="acc" data-id="${a.id}" aria-pressed="${w[a.slot] === a.id}">${a.label}</button>`
+    : a.gifts ? `<span class="acc locked" title="Libera com presentes de Natal">${a.label} · ${a.gifts} presente${a.gifts > 1 ? 's' : ''}</span>`
     : `<span class="acc locked" title="Libera com ${a.hours} h bem cuidada">${a.label} · ${a.hours} h</span>`).join('');
   $('accs').querySelectorAll('button.acc').forEach(b => b.onclick = () => {
-    const a = ACCESSORIES.find(x => x.id === b.dataset.id), cur = wearOf(s);
+    const a = list.find(x => x.id === b.dataset.id), cur = wearOf(s);
     s.wear = Object.assign({}, cur, { [a.slot]: cur[a.slot] === a.id ? null : a.id });
     say(s.wear[a.slot] ? `${s.name} colocou: ${a.label}.` : `${s.name} tirou: ${a.label}.`);
     save(); render();
@@ -337,7 +366,7 @@ function fmtAge(min) {
 const STAGE_LABEL = { bud: 'Botão de flor', baby: 'Fadinha bebê', adult: 'Fada adulta' };
 
 function sectionLabel() {
-  if (ui.view === 'food') return ['Comida', ui.foodIdx === 0 ? 'Refeição' : 'Doce'];
+  if (ui.view === 'food') return ['Comida', ui.foodIdx === 0 ? 'Refeição' : sweetLabel()];
   if (ui.view === 'status') { const p = STATUS_PAGES[ui.page]; return ['Status · ' + p.label, `${ui.page + 1}/${STATUS_PAGES.length}`]; }
   if (ui.view === 'games') return ['Brincar', ui.gameIdx === 0 ? 'Adivinhar' : 'Pedra, papel…'];
   if (ui.view === 'rps') return ['Pedra, papel, tesoura', `você ${ui.game.you} × ${ui.game.fairy}`];
@@ -365,13 +394,14 @@ function render() {
   else if (s.stage === 'bud') cap = 'Um botão de flor. Algo se mexe lá dentro...';
   else if (needs.length) cap = `${n} ${needs[0]}.`;
   else if (s.asleep) cap = !Core.isNight(s) ? `${n} está tirando um cochilo. Acenda a luz pra acordar.` : s.lightsOff ? 'Zzz… dormindo.' : 'Zzz… dormindo, mas a luz está acesa.';
+  else if (canOpenGift()) cap = 'Tem um presente embaixo da árvore. Toque nele pra abrir!';
   else cap = { happy: `${n} está feliz, voando por aí.`, neutral: `${n} está tranquila.`, sad: `${n} não parece bem.` }[Core.mood(s)];
   $('caption').textContent = cap;
 
   const ch = $('choices');
   if (ui.view === 'food') {
     if (ch.hidden || !ch.querySelector('[data-k]')) {
-      ch.innerHTML = '<button class="chip-btn" data-k="meal">Refeição</button><button class="chip-btn" data-k="candy">Doce</button>';
+      ch.innerHTML = '<button class="chip-btn" data-k="meal">Refeição</button><button class="chip-btn" data-k="candy">' + sweetLabel() + '</button>';
       ch.querySelectorAll('button').forEach(b => b.onclick = () => feed(b.dataset.k));
       ch.hidden = false;
     }
@@ -391,6 +421,12 @@ function render() {
     if (ch.hidden || !ch.querySelector('[data-g]')) {
       ch.innerHTML = '<button class="chip-btn" data-g="L">◀ Esquerda</button><button class="chip-btn" data-g="R">Direita ▶</button>';
       ch.querySelectorAll('button').forEach(b => b.onclick = () => gameGuess(b.dataset.g));
+      ch.hidden = false;
+    }
+  } else if (canOpenGift()) {
+    if (ch.hidden || !ch.querySelector('[data-gift]')) {
+      ch.innerHTML = '<button class="chip-btn" data-gift>Abrir presente</button>';
+      ch.firstChild.onclick = openGift;
       ch.hidden = false;
     }
   } else if (!ch.hidden) { ch.hidden = true; ch.innerHTML = ''; }
@@ -417,7 +453,7 @@ function render() {
   $('log').innerHTML = s.log.length ? s.log.map(e => `<li><time>${hhmm(e.t)}</time>${e.text}</li>`).join('') : '<li>Nada aconteceu ainda.</li>';
   $('goneBox').hidden = !s.gone;
   if (s.gone) $('goneText').textContent = `${n} ficou fraca demais e voltou para a floresta. Fadas precisam de comida, carinho, banho e descanso todos os dias.`;
-  renderAccs();
+  renderNatal(); renderAccs();
   $('speed').value = String(s.speed);
   $('skin').value = s.skin;
   $('sound').checked = !!s.sound;
@@ -508,7 +544,7 @@ function start(snap) {
   $('bL').onclick = pressLeft; $('bR').onclick = pressRight; $('bOK').onclick = pressOk; $('bX').onclick = pressCancel;
   // tocar direto nas opções desenhadas na tela
   $('screen').addEventListener('click', e => {
-    const r = e.currentTarget.getBoundingClientRect(), fx = (e.clientX - r.left) / r.width;
+    const r = e.currentTarget.getBoundingClientRect(), fx = (e.clientX - r.left) / r.width, fy = (e.clientY - r.top) / r.height;
     if (ui.view === 'food') { ui.foodIdx = fx < 0.5 ? 0 : 1; beep(880, .04); return feed(ui.foodIdx === 0 ? 'meal' : 'candy'); }
     if (ui.view === 'games') return startGame(fx < 0.5 ? 0 : 1);
     if (ui.view === 'rps') return rpsPlay(fx < 1 / 3 ? 0 : fx < 2 / 3 ? 1 : 2);
@@ -517,6 +553,7 @@ function start(snap) {
       if (fx > 2 / 3) return pressRight();
       return pressOk();
     }
+    if (ui.view === 'main' && Natal.hasGift(s) && Natal.hit(fx, fy)) return openGift();
     if (ui.view === 'main' && !s.gone && !s.asleep && s.stage !== 'bud' && !Behavior.state.act) {
       const happy = Core.mood(s) === 'happy';
       Behavior.play(happy ? 'spin' : 'giggle'); say(happy ? 'Wiii! Uma pirueta!' : 'Hihi! Cócegas!', 2500); beep(1320, .05, 2);
@@ -563,7 +600,7 @@ function start(snap) {
     if (actx && actx.state === 'suspended') actx.resume();
     beep(880, .06); save();
   });
-  $('restart2').onclick = restart;
+  $('restart2').onclick = restart; $('natalOpen').onclick = openGift;
   setInterval(save, 5000);
   document.addEventListener('visibilitychange', () => { if (document.hidden) save(); else syncClock(); });
   window.addEventListener('pagehide', save);
