@@ -143,6 +143,12 @@ const ColorRenderer = (() => {
     for (let i = -2; i <= 2; i++) P(B, cx + i * 2.5 * k, cy + 2.6 * k, 0xffffff);
   }
   function candy(B, cx, cy, k = 1) {
+    if (Natal.on(s)) {   // no Natal, o doce é panetone
+      ellF(B, cx, cy, 6 * k, 6 * k, 0, sh([0xf0b868, 0xd08a44, 0xa8662e, 0x8a4c22]), (u, v) => v <= 0);
+      [[-3, -2, 0xe8505b], [0, -4, 0x6fc274], [3, -2, 0xe8505b], [0, -2, 0xffd95a]].forEach(([x, y, c]) => rect(B, Math.round(cx + x * k), Math.round(cy + y * k), Math.ceil(k * .7), Math.ceil(k * .7), c));
+      poly(B, [[cx - 5.5 * k, cy], [cx + 5.5 * k, cy], [cx + 4.5 * k, cy + 5.5 * k], [cx - 4.5 * k, cy + 5.5 * k]], (x, y) => Math.abs(y - cy - 2.5 * k) < .6 * k ? 0xffe28a : x < cx - 2 * k ? T.red[0] : x > cx + 2.5 * k ? T.red[2] : T.red[1]);
+      return;
+    }
     poly(B, [[cx - 3 * k, cy], [cx - 8 * k, cy - 3.5 * k], [cx - 7 * k, cy], [cx - 8 * k, cy + 3.5 * k]], T.candy[2]);
     poly(B, [[cx + 3 * k, cy], [cx + 8 * k, cy - 3.5 * k], [cx + 7 * k, cy], [cx + 8 * k, cy + 3.5 * k]], T.candy[2]);
     ellF(B, cx, cy, 4 * k, 4 * k, 0, (u, v) => Math.sin((u + v) * 5) > 0.55 ? 0xffffff : sh(T.candy)(u, v));
@@ -401,7 +407,7 @@ const ColorRenderer = (() => {
       if (ring > 0.42 && ring < 0.56 && u < 0.25 && v < -0.35) c = T.hair[0];
       P(body, hx + dx, hy + dy, c);
     }
-    if (!baby && WEAR.head !== 'coroa' && WEAR.head !== 'tiara') {
+    if (!baby && WEAR.head !== 'coroa' && WEAR.head !== 'tiara' && WEAR.head !== 'gorro') {
       const fxp = hx - R + 2 - Math.max(0, fo), fyp = hy - R + 3;
       ball(body, fxp - 1.5, fyp, 1.3, T.porc); ball(body, fxp + 1.5, fyp, 1.3, T.porc); ball(body, fxp, fyp - 1.5, 1.3, T.porc); ball(body, fxp, fyp + 1.5, 1.3, T.porc);
       P(body, fxp, fyp, T.gold[1]);
@@ -474,6 +480,17 @@ const ColorRenderer = (() => {
       star(body, hx + Math.round(fo / 2), hy - R, 3.2, T.gold, 0);
       P(body, hx + Math.round(fo / 2), hy - R, 0x9fdcff);
     }
+    if (WEAR.neck === 'cachecol') {
+      const ny = hy + R;
+      for (let i = -4; i <= 4; i++) for (let j = 0; j < 2; j++) P(body, bx + i, ny + j + (Math.abs(i) < 3 ? 1 : 0), i % 3 ? T.red[1] : 0xfff4e8);
+      for (let j = 0; j < 7; j++) rect(body, bx + 2, ny + 2 + j, 2, 1, j % 3 === 2 ? 0xfff4e8 : T.red[2]);
+    }
+    if (hw === 'gorro') {
+      const b = hy - Math.round(R * 0.5), px = hx + R + 2;
+      poly(body, [[hx - R + 0.5, b], [hx - R * 0.6, b - R * 0.9], [hx, b - R * 1.35], [hx + R * 0.6, b - R * 1.2], [px, b - R * 0.4], [hx + R * 0.8, b - R * 0.6], [hx + R - 0.5, b]], (x, y) => x < hx - R * 0.4 ? T.red[0] : x > hx + R * 0.5 ? T.red[2] : T.red[1]);
+      for (let x = -R; x <= R; x++) { const y = b - Math.round((1 - (x / R) ** 2) * 1.4); P(body, hx + x, y - 1, 0xffffff); P(body, hx + x, y, 0xffffff); P(body, hx + x, y + 1, 0xd5dae6); }
+      ball(body, px, b - R * 0.3, 1.8, T.porc);
+    }
     if (WEAR.neck === 'colar') {
       const ny = hy + R + 1;
       for (let i = -3; i <= 3; i++) P(body, bx + i, ny + (Math.abs(i) < 2 ? 1 : 0), i % 2 ? 0xffffff : 0xe8e6f4);
@@ -503,6 +520,44 @@ const ColorRenderer = (() => {
   const phaseOf = h => (h >= 21 || h < 5.5) ? 'night' : h >= 18 ? 'dusk' : h < 8 ? 'dawn' : 'day';
   const hillMid = x => Math.round(74 + 5 * Math.sin(x * 0.045 + 1) + 3 * Math.sin(x * 0.11));
 
+  // Natal: neve no chão e no telhado, árvore, pisca-pisca e presente
+  let NATAL = false, snowT = -1;
+  const SNOW = [0xffffff, 0xf4f8ff, 0xd4e2f6, 0xb4c8e6], BULBS = [0xff5a5a, 0xffd95a, 0x6fd8ff, 0xff8fd0, 0x8cf08c];
+  const PINE = [0x7ccc88, 0x4a9e60, 0x347a4a, 0x235a38];
+  function natalLand(L) {
+    fx.fill(0);
+    ellF(fx, 22, 80, 17, 11, 0, sh(SNOW), (u, v) => v < -0.35 + 0.14 * Math.sin(u * 13));
+    ellF(fx, 11, GROUND, 5, 2, 0, SNOW[1]); ellF(fx, 32, GROUND, 5, 2, 0, SNOW[1]);
+    comp(L, fx);
+    const x = Math.round(Natal.tree.x * W), b = GROUND + 2;
+    fx.fill(0);
+    rect(fx, x - 1, b - 5, 3, 5, T.wood[2]);
+    [[b - 4, 12, 13], [b - 13, 9, 12], [b - 21, 6, 11]].forEach(([y, w, h]) => {
+      poly(fx, [[x + .5, y - h], [x - w, y], [x + w + 1, y]], px => px < x - w * 0.35 ? PINE[0] : px > x + w * 0.35 ? PINE[2] : PINE[1]);
+      for (let i = -w; i <= w; i++) if ((i + w) % 5 < 3) P(fx, x + i, y - 1, SNOW[1]);
+    });
+    selout(fx, .5); comp(L, fx);
+  }
+  function natalLights(t) {
+    const x = Math.round(Natal.tree.x * W), b = GROUND + 2, bulb = (px, py, i) => {
+      const on = Math.sin(t * 0.0028 + i * 2.1) > -0.2, c = BULBS[i % 5];
+      if (on) glow(main, px, py, 4, c, .5);
+      P(main, px, py, on ? mix(c, 0xffffff, .25) : mix(c, DARK, .45));
+    };
+    let n = 0;
+    [[b - 7, 8], [b - 16, 6], [b - 24, 3]].forEach(([y, w], k) => { const m = 5 - k; for (let i = 0; i < m; i++) { const u = -1 + 2 * i / (m - 1); bulb(Math.round(x + u * w), Math.round(y + 1 - 2 * u * u), n++); } });
+    for (let i = -6; i <= 6; i += 2) bulb(22 + i * 3, Math.round(86 - (i / 6) ** 2 * 2), i + 6);
+    glow(main, x, b - 34, 9, 0xffe27a, .5);
+    layer(B => star(B, x, b - 34, 3.4, T.gold));
+  }
+  function natalGift(t) {
+    const x = Math.round(Natal.gift.x * W), y = GROUND + 1 - (t % 3200 < 1050 && Math.sin(t * 0.006) > 0.3 ? 2 : 0);
+    glow(main, x, y + 4, 11, 0xfff0a0, .35);
+    layer(B => {
+      rect(B, x - 4, y + 2, 9, 7, T.red[1]); rect(B, x + 3, y + 2, 2, 7, T.red[2]); rect(B, x - 5, y, 11, 2, T.red[0]);
+      rect(B, x, y, 1, 9, T.gold[1]); rect(B, x - 3, y - 2, 3, 2, T.gold[1]); rect(B, x + 1, y - 2, 3, 2, T.gold[2]);
+    });
+  }
   function buildLand(ph) {
     const L = buf(), PH = PHASES[ph];
     for (let x = 0; x < W; x++) {
@@ -526,6 +581,7 @@ const ColorRenderer = (() => {
         L[y * W + x] = y === GROUND ? 0xb2ea98 : ((x * 5 + y * 11) % 17 === 0 ? mix(g, 0x3f8f4c, .4) : g);
       }
     }
+    if (NATAL) for (let i = 0; i < L.length; i++) if (L[i]) L[i] = mix(L[i], SNOW[1], .82);
     // casinha de cogumelo
     fx.fill(0);
     ellF(fx, 22, 92, 11, 12, 0, sh(T.stem), (u, v) => v <= (GROUND - 92) / 12);
@@ -535,6 +591,7 @@ const ColorRenderer = (() => {
     ellF(fx, 22, 83.5, 17, 2.2, 0, T.stem[2]);
     [[13, 77, 2.2], [22, 73, 2.6], [31, 78, 2], [8, 81, 1.4], [36, 81, 1.4], [28, 72, 1.2], [16, 72, 1]].forEach(([x, y, r]) => ball(fx, x, y, r, T.stem));
     selout(fx, .55); comp(L, fx);
+    if (NATAL) natalLand(L);
     tint(L, PH.tint, PH.k);
     return L;
   }
@@ -566,8 +623,11 @@ const ColorRenderer = (() => {
         comp(main, fx, .92);
       });
     }
-    if (!landCache[ph]) landCache[ph] = buildLand(ph);
-    comp(main, landCache[ph]);
+    NATAL = Natal.on(s) && !s.gone;
+    const lk = ph + NATAL;
+    if (!landCache[lk]) landCache[lk] = buildLand(ph);
+    comp(main, landCache[lk]);
+    if (NATAL) { natalLights(t); snowT = t; }
     if (ph === 'night' && !(pose && pose.hidden)) glow(main, 28, 87, 10, 0xffe27a, .45);
 
     const gt = c => PH.k ? mix(c, PH.tint, PH.k) : c;
@@ -651,6 +711,7 @@ const ColorRenderer = (() => {
 
   function draw(s, ui, now, pose) {
     const t = now;
+    snowT = -1;
     applyLook(lookOf(s)); WEAR = wearOf(s);
     const anim = ui.anim && now - ui.anim.t0 < ui.anim.dur ? ui.anim : null;
     const prog = anim ? (now - anim.t0) / anim.dur : 0;
@@ -721,6 +782,7 @@ const ColorRenderer = (() => {
     }
 
     scene(s, t, null, pose);
+    if (NATAL && Natal.hasGift(s) && ui.view === 'main') natalGift(t);
 
     if (s.stage === 'bud') {
       drawBud(t, s.ageMin, anim && anim.type === 'hatch');
@@ -778,6 +840,11 @@ const ColorRenderer = (() => {
         glow(main, x, y, 3, 0xfff3b0, .5 * ph); P(main, x, y, ph > 0.85 ? 0xffffff : 0xfff0a0);
         if (ph > 0.85) { P(main, x - 1, y, 0xfff6c8); P(main, x + 1, y, 0xfff6c8); P(main, x, y - 1, 0xfff6c8); P(main, x, y + 1, 0xfff6c8); }
       }
+    }
+    if (WEAR.aura === 'flocos') for (let i = 0; i < 7; i++) {
+      const a = t * 0.0011 + i * Math.PI * 2 / 7, x = f.hx + Math.cos(a) * 21, y = f.cy + Math.sin(a) * 13;
+      glow(main, x, y, 4, 0xc8ecff, .4); P(main, x, y, 0xbfe6ff);
+      [[-1, 0], [1, 0], [0, -1], [0, 1]].forEach(([dx, dy]) => P(main, x + dx, y + dy, 0xffffff));
     }
     if (pose.trail && ui.view === 'main') {
       glow(main, f.hx, f.cy, 26, 0xfff3b0, .2);
@@ -859,6 +926,10 @@ const ColorRenderer = (() => {
   }
 
   function flush() {
+    if (snowT >= 0) for (let i = 0; i < 48; i++) {   // neve caindo (só nas cenas da clareira)
+      const y = (i * 37.7 + snowT * (0.006 + (i % 3) * 0.003)) % H, x = ((i * 53.3 + Math.sin(snowT * 0.0007 + i) * 5) % W + W) % W;
+      P(main, x, y, i % 3 ? 0xffffff : 0xd8e6fa);
+    }
     const d = img.data;
     for (let i = 0; i < main.length; i++) { const c = main[i]; d[i * 4] = (c >> 16) & 255; d[i * 4 + 1] = (c >> 8) & 255; d[i * 4 + 2] = c & 255; d[i * 4 + 3] = 255; }
     octx.putImageData(img, 0, 0);

@@ -41,6 +41,18 @@ Cada hora em que ela fica bem cuidada (nenhuma necessidade pendente, ou dormindo
 
 Contrato com os renderers: `state.wear` = `{ head, neck, back, aura }` com o `id` do acessório. A arte é de cada renderer.
 
+## Evento de Natal
+
+De **1º de dezembro a 6 de janeiro** (pelo relógio da fada) a clareira fica nevada, com árvore, pisca-pisca na casinha e panetone no lugar do doce. Todo dia aparece um **presente** embaixo da árvore: toque nele ou em **Abrir presente**. Cada um dá carinho, diversão e uma lembrancinha (no dia 25, enche as duas barras), e alguns trazem acessórios que ficam com ela para sempre:
+
+| Acessório | Lugar | Presentes abertos |
+|---|---|---|
+| Gorro de Natal | cabeça | 1 |
+| Cachecol listrado | pescoço | 3 |
+| Flocos encantados | brilho em volta | 6 |
+
+O evento volta todo ano e a contagem recomeça a cada temporada. As regras ficam em `js/natal.js` (`Natal.on(state)` diz se está valendo).
+
 ## Ciclo de vida
 
 Cada botão de flor já vem com uma aparência sorteada (a cor do botão é a do cabelo). Dá pra trocar tudo em **Aparência**, na ficha.
@@ -58,10 +70,12 @@ js/sprites.js           pixel art do visual LCD
 js/core.js              simulação (fome, sono, saúde, acessórios…)
 js/looks.js             aparências
 js/accessories.js       acessórios
+js/natal.js             evento de Natal: datas, presente do dia, acessórios
 js/world.js             mapa do cenário
 js/behavior.js          gestos → Pose
 js/faces.js             expressão final e páginas de status
 js/renderers/illustrated.js visual Ilustrado (padrão)
+js/renderers/natal-art.js arte de Natal dos visuais vetoriais
 js/renderers/painted.js visual Pintado: troca a fada do Ilustrado pela arte pintada
 assets/fada/            arte pintada pronta para o jogo (gerada por tools/process_art.py)
 art/                    referência, roteiro de prompts e imagens recebidas do ChatGPT
@@ -147,6 +161,7 @@ A expressão final vem de `faceFor(state, anim, pose)`: animações de ação (c
 - [x] v1.1: visual Ilustrado; resolução do canvas adaptada à tela
 - [x] v1.2: protótipo do visual Pintado (7 poses pintadas no ChatGPT + asas por código)
 - [x] v1.3: Pintado com 5 expressões (encaixadas no rosto da pose parada), piscar e asas pintadas
+- [x] v1.9: evento de Natal (neve, árvore, presente do dia, gorro, cachecol e flocos)
 - [ ] Pintado: bebê, acessórios, cores de cabelo/vestido, cenário pintado
 - [ ] Avisos no celular quando ela precisar de cuidado
 - [ ] Gráficos realistas

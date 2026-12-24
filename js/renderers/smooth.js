@@ -38,6 +38,8 @@ const SmoothRenderer = (() => {
   let TINT = 0, TK = 0;
   const G = n => TK ? mix(n, TINT, TK) : n;              // cor do cenário com a luz da hora
   const Gt = tones => tones.map(G);
+  let NATAL = false;
+  const GW = n => G(NATAL ? NatalArt.winter(n) : n);      // chão, colinas e copas nevados no Natal
   function rg(x, y, r, tones) {
     const g = ctx.createRadialGradient(x - r * 0.35, y - r * 0.42, r * 0.08, x, y, r * 1.05);
     g.addColorStop(0, css(tones[0])); g.addColorStop(0.42, css(tones[1])); g.addColorStop(0.85, css(tones[2])); g.addColorStop(1, css(tones[3]));
@@ -94,6 +96,7 @@ const SmoothRenderer = (() => {
     for (let i = -2; i <= 2; i++) { ell(i * 2.4, 2.8 - Math.abs(i) * 0.25, 0.55, 0.55); fs('#ffffff'); }
   }
   function candy() {
+    if (Natal.on(s)) return NatalArt.panettone(ctx);   // no Natal, o doce é panetone
     const wr = side => { ctx.beginPath(); ctx.moveTo(side * 3.4, 0); ctx.quadraticCurveTo(side * 6, -1, side * 8, -3.6); ctx.quadraticCurveTo(side * 7, 0, side * 8, 3.6); ctx.quadraticCurveTo(side * 6, 1, side * 3.4, 0); fs(lg(0, -4, 0, 4, [[0, T.candy[1]], [1, T.candy[3]]]), dk(T.candy[2])); };
     wr(-1); wr(1);
     ell(0, 0, 4.1, 4.1); fs(rg(0, 0, 4.1, T.candy), dk(T.candy[2]));
@@ -357,7 +360,7 @@ const SmoothRenderer = (() => {
     ctx.closePath(); fs(rg(hx, hy - R * 0.3, R * 1.25, HR), dk(HR[2]));
     ctx.beginPath(); ctx.arc(hx - 0.8 + fo * 0.3, hy - 0.5, R * 0.78, Math.PI * 1.12, Math.PI * 1.42); fs('transparent', css(HR[0], 0.9), 0.9);
     ctx.beginPath(); ctx.arc(hx - 0.8 + fo * 0.3, hy - 0.5, R * 0.78, Math.PI * 1.5, Math.PI * 1.6); fs('transparent', css(HR[0], 0.7), 0.7);
-    if (!baby && WEAR.head !== 'coroa' && WEAR.head !== 'tiara') {
+    if (!baby && WEAR.head !== 'coroa' && WEAR.head !== 'tiara' && WEAR.head !== 'gorro') {
       const cxp = hx - R + 2.2 - Math.max(0, fo), cyp = hy - R + 3;
       for (let i = 0; i < 5; i++) { const a = i * Math.PI * 2 / 5; ball(cxp + Math.cos(a) * 1.3, cyp + Math.sin(a) * 1.3, 1.1, T.porc); }
       ball(cxp, cyp, 0.8, T.gold);
@@ -423,6 +426,8 @@ const SmoothRenderer = (() => {
       const sx2 = hx + fo * 0.5, sy2 = hy - R + 0.3;
       glow(sx2, sy2, 7, 0xfff3b0, .5); at(sx2, sy2, 1, () => star(3, T.gold)); ball(sx2, sy2, 0.7, T.water, false);
     }
+    if (WEAR.neck === 'cachecol') NatalArt.scarf(ctx, bx, hy + R + 0.6, 3.8, Math.sin(t * 0.0021));
+    if (hwr === 'gorro') NatalArt.hat(ctx, hx, hy, R + 0.2, R, Math.sin(t * 0.0021));
     if (WEAR.neck === 'colar') {
       const ny = hy + R + 0.8;
       for (let i = -3; i <= 3; i++) ball(bx + i * 1.05, ny + 0.9 - Math.abs(i) * 0.25, 0.5, T.porc, false);
@@ -447,11 +452,11 @@ const SmoothRenderer = (() => {
   const FLOWERS = [0xff8fbf, 0xffd95a, 0xa9dcff, 0xffffff, 0xff8fbf, 0xa983ea, 0xffd95a, 0xff8fbf, 0xffffff, 0xa9dcff];
   function ridge(fn, top, bot, edge) {
     ctx.beginPath(); ctx.moveTo(0, H); for (let x = 0; x <= W; x += 2) ctx.lineTo(x, fn(x)); ctx.lineTo(W, H); ctx.closePath();
-    ctx.fillStyle = lg(0, 50, 0, GROUND, [[0, G(top)], [1, G(bot)]]); ctx.fill();
-    if (edge) { ctx.beginPath(); for (let x = 0; x <= W; x += 2) x ? ctx.lineTo(x, fn(x)) : ctx.moveTo(x, fn(x)); ctx.strokeStyle = css(G(edge)); ctx.lineWidth = 0.6; ctx.stroke(); }
+    ctx.fillStyle = lg(0, 50, 0, GROUND, [[0, GW(top)], [1, GW(bot)]]); ctx.fill();
+    if (edge) { ctx.beginPath(); for (let x = 0; x <= W; x += 2) x ? ctx.lineTo(x, fn(x)) : ctx.moveTo(x, fn(x)); ctx.strokeStyle = css(GW(edge)); ctx.lineWidth = 0.6; ctx.stroke(); }
   }
   function tree(x, s) {
-    const base = hillMid(x) + 3, L = Gt(T.leaf);
+    const base = hillMid(x) + 3, L = T.leaf.map(GW);
     rrect(x - 0.9 * s, base - 9 * s, 1.8 * s, 9 * s, 0.6); fs(css(G(T.wood[2])), dk(G(T.wood[3]), .3));
     ball(x - 3 * s, base - 9 * s, 4.2 * s, L); ball(x + 3 * s, base - 10 * s, 4.6 * s, L); ball(x, base - 14 * s, 5.2 * s, L);
   }
@@ -472,7 +477,7 @@ const SmoothRenderer = (() => {
   }
   function scene(s, t, forced, pose) {
     const ph = forced || World.phase(Core.hour(s)), PH = PHASES[ph];
-    TINT = PH.tint; TK = PH.k;
+    TINT = PH.tint; TK = PH.k; NATAL = Natal.on(s) && !s.gone;
     ctx.fillStyle = lg(0, 0, 0, 78, [[0, PH.top], [1, PH.bot]]); ctx.fillRect(0, 0, W, H);
     const skyAt = y => mix(PH.top, PH.bot, Math.min(1, y / 78));
     if (ph === 'night') {
@@ -498,10 +503,14 @@ const SmoothRenderer = (() => {
     ridge(hillMid, 0xa6dca0, 0x7cbd80, 0xc6ecb8);
     [[46, 1], [62, 0.8], [118, 1.1], [139, 0.9], [160, 1.2], [184, 0.9]].forEach(([x, s_]) => tree(x, s_));
     ridge(x => 87 + 3 * Math.sin(x * 0.06 + 2) + 2 * Math.sin(x * 0.17), 0x86cc82, 0x68b56c, 0xb0e49a);
-    ctx.fillStyle = lg(0, GROUND, 0, H, [[0, G(0x92d880)], [1, G(0x5ea95c)]]); ctx.fillRect(0, GROUND, W, H - GROUND);
-    seg([[0, GROUND], [W, GROUND]], G(0xbaf0a0), 0.6);
+    ctx.fillStyle = lg(0, GROUND, 0, H, [[0, GW(0x92d880)], [1, GW(0x5ea95c)]]); ctx.fillRect(0, GROUND, W, H - GROUND);
+    seg([[0, GROUND], [W, GROUND]], GW(0xbaf0a0), 0.6);
     house(ph, pose && pose.hidden);
     if (ph === 'night' && !(pose && pose.hidden)) glow(28, 87, 10, 0xffe27a, .5);
+    if (NATAL) {
+      NatalArt.houseSnow(ctx, G);
+      [...NatalArt.houseLights(ctx, t, G), ...NatalArt.tree(ctx, t, G)].forEach(a => glow(...a));
+    }
     // grama e flores
     const g1 = css(G(0x4f9e5c)), g2 = css(G(0x8ed57c));
     TUFTS.forEach(x => {
@@ -635,6 +644,7 @@ const SmoothRenderer = (() => {
     }
 
     scene(s, t, null, pose);
+    if (NATAL && Natal.hasGift(s) && ui.view === 'main') NatalArt.gift(ctx, t).forEach(a => glow(...a));
 
     if (s.stage === 'bud') {
       bud(t, s.ageMin, anim && anim.type === 'hatch');
@@ -690,6 +700,7 @@ const SmoothRenderer = (() => {
       const x = f.hx + side * (7 + ((i * 7) % 12)), y = f.cy - 14 + ((i * 5) % 14);
       glow(x, y, 3, 0xfff3b0, .5 * ph); sparkle(x, y, 1.6 * ph, ph > 0.8 ? 0xffffff : 0xfff0a0);
     }
+    if (WEAR.aura === 'flocos') NatalArt.flakes(ctx, f, t).forEach(a => glow(...a));
     if (pose.trail && ui.view === 'main') { glow(f.hx, f.cy, 26, 0xfff3b0, .25); for (let i = 0; i < 4; i++) { const a = t * 0.012 + i * Math.PI / 2; at(f.hx + Math.cos(a) * 20, f.cy + Math.sin(a) * 9, 1, () => star(2.4, T.gold, a)); } }
 
     if (pose.focus && ui.view === 'main') {
@@ -757,7 +768,10 @@ const SmoothRenderer = (() => {
 
   return {
     init(canvas, scale) { S = scale || renderScale(canvas); canvas.width = W * S; canvas.height = H * S; ctx = canvas.getContext('2d'); },
-    draw,
+    draw(s, ui, now, pose) {
+      draw(s, ui, now, pose);
+      if (Natal.on(s) && !s.gone && ['main', 'game'].includes(ui.view)) NatalArt.snowfall(ctx, now);
+    },
     // peças reaproveitadas por outros renderers (desenham no mesmo canvas)
     kit: { at, heart, star, bowl, candy, potion, potty, poop, cloud, sparkle, glow, sparkleRing, zz, T },
     icon,
